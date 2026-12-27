@@ -1,0 +1,120 @@
+#!/bin/bash
+#
+# hotspot-smartspot-check — can this radio module move to SmartSPOT?
+#
+#   sudo hotspot-smartspot-check
+#
+# SmartSPOT accepts one firmware reply, and nothing else: the module must
+# answer AT+VERSION with exactly SA818S_V1.2. The tool already on this
+# hotspot prints that as "Firmware SA818S, version: V1.2". An original
+# SA818 (including V1.0), an SA818PRO and an SA868 are not that chip.
+#
+# Exit 0: this module can move to SmartSPOT.
+# Exit 1: the module answered, and it is not SA818S firmware V1.2.
+# Exit 2: the module could not be read.
+
+say() {
+  printf "\x1b[38;5;220m%s\x1b[39m\n" "$1"
+}
+
+# CHIPRAW is one "sa818 version" line. Sets CHIPNAME, CHIPVERSION and
+# VERDICT to yes, no or unread.
+decide() {
+  CHIPNAME=$(printf '%s\n' "${CHIPRAW}" | awk '/Firmware/ {print $4; exit}')
+  CHIPNAME=${CHIPNAME%,}
+  CHIPVERSION=$(printf '%s\n' "${CHIPRAW}" | awk '/Firmware/ {print $6; exit}')
+  if [ -z "${CHIPNAME}" ]; then
+    VERDICT=unread
+  elif [ "${CHIPNAME}" = "SA818S" ] && [ "${CHIPVERSION}" = "V1.2" ]; then
+    VERDICT=yes
+  else
+    VERDICT=no
+  fi
+}
+
+read_chip() {
+  if ! command -v sa818 >/dev/null 2>&1; then
+    CHIPRAW="sa818 is not installed"
+    return
+  fi
+  CHIPRAW=$(sa818 --port "${SERIAL_PORT}" version 2>&1 || true)
+}
+
+# svxlink does not hold the port, but a half-open sa818 from another
+# command does. Try once, and only if that says nothing, stop svxlink
+# for the second try and start it again when it was running.
+read_chip_live() {
+  read_chip
+  decide
+  if [ "${VERDICT}" != "unread" ]; then
+    return
+  fi
+  WAS_ACTIVE=0
+  if systemctl is-active --quiet svxlink 2>/dev/null; then
+    WAS_ACTIVE=1
+    say "The module did not answer. Stopping svxlink for a moment so the radio port is free."
+    systemctl stop svxlink
+  fi
+  read_chip
+  decide
+  if [ "${WAS_ACTIVE}" = "1" ]; then
+    systemctl start svxlink
+  fi
+}
+
+report() {
+  case "${VERDICT}" in
+    yes)
+      say "This module answered SA818S firmware V1.2. It can move to SmartSPOT."
+      return 0
+      ;;
+    no)
+      say "This module answered ${CHIPNAME} ${CHIPVERSION}."
+      say "SmartSPOT needs SA818S firmware V1.2 (the reply SA818S_V1.2). Do not move this unit."
+      return 1
+      ;;
+    *)
+      say "The radio module could not be read on ${SERIAL_PORT}."
+      say "What the tool said: ${CHIPRAW}"
+      return 2
+      ;;
+  esac
+}
+
+if [ "${1:-}" = "--self-test" ]; then
+  fail=0
+  check() {
+    CHIPRAW=$1
+    decide
+    if [ "${VERDICT}" != "$2" ]; then
+      printf "FAIL %s -> %s (wanted %s)\n" "$1" "${VERDICT}" "$2"
+      fail=1
+    fi
+  }
+  check "SA818: INFO: Firmware SA818S, version: V1.2" yes
+  check "SA818: INFO: Firmware SA818, version: V1.0" no
+  check "SA818: INFO: Firmware SA818PRO, version: V1.1" no
+  check "SA818: INFO: Firmware SA868, version: V1.3" no
+  check "SA818: INFO: Firmware SA818S, version: V1.20" no
+  check "SA818: INFO: Firmware SA818S-CE, version: V1.2" no
+  check "Error opening the serial port" unread
+  exit "${fail}"
+fi
+
+if [ "$EUID" -ne 0 ]; then
+  printf "\x1b[38;5;196mThis script must be run as root (sudo hotspot-smartspot-check). Exiting...\x1b[39m\n"
+  exit 2
+fi
+
+# Same serial-port pick as hotspot-config-online.
+if [ -e /dev/serial0 ]; then
+  SERIAL_PORT="/dev/serial0"
+elif [ -e /dev/ttyAMA0 ]; then
+  SERIAL_PORT="/dev/ttyAMA0"
+else
+  SERIAL_PORT="/dev/ttyS0"
+fi
+
+read_chip_live
+report
+exit $?

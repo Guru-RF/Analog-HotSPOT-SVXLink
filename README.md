@@ -230,6 +230,28 @@ them on `auto`.
 
 ---
 
+# Can this unit move to SmartSPOT?
+
+SmartSPOT runs on a module that answers **SA818S firmware V1.2**
+(`SA818S_V1.2`). An original SA818, an SA818PRO and an SA868 do not.
+
+On a unit that already runs this software:
+
+```bash
+sudo wget -q -O /usr/sbin/hotspot-smartspot-check \
+  https://raw.githubusercontent.com/Guru-RF/Analog-HotSPOT-SVXLink/main/hotspot-smartspot-check
+sudo chmod +x /usr/sbin/hotspot-smartspot-check
+sudo hotspot-smartspot-check
+```
+
+It asks the module with the same `sa818 version` command this image
+already uses. Exit 0 means the chip can move to SmartSPOT. Exit 1 means
+it answered, and it is the wrong chip. Exit 2 means it could not be
+read. `sudo hotspot-config` also installs the command, once this file
+is on the main branch.
+
+---
+
 # Supported PI's
 
 - Raspberry PI4

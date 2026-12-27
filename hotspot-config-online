@@ -116,6 +116,18 @@ else
   rm -f /tmp/hotspot-gpiochip.new
 fi
 
+# So a unit that is already running can be asked, before anyone moves
+# it to SmartSPOT, whether its radio module is an SA818S at V1.2.
+say "Refreshing hotspot-smartspot-check from upstream"
+if wget -q -O /tmp/hotspot-smartspot-check.new https://raw.githubusercontent.com/Guru-RF/Analog-HotSPOT-SVXLink/main/hotspot-smartspot-check 2>/dev/null \
+   && [ -s /tmp/hotspot-smartspot-check.new ]; then
+  install -m 755 /tmp/hotspot-smartspot-check.new /usr/sbin/hotspot-smartspot-check
+  rm -f /tmp/hotspot-smartspot-check.new
+else
+  say "Could not refresh hotspot-smartspot-check (offline?), using installed copy"
+  rm -f /tmp/hotspot-smartspot-check.new
+fi
+
 # Resolve the pinctrl chip name once so the rest of the script can
 # splice it into svxlink.conf (PTT_GPIOD_CHIP, SQL_GPIOD_CHIP) and
 # into the sa818 chip-side helpers.

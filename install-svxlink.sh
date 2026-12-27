@@ -125,6 +125,10 @@ say "Install hotspot-fmchip-monitor"
 run "cp hotspot-fmchip-monitor /usr/sbin/hotspot-fmchip-monitor"
 run "chmod +x /usr/sbin/hotspot-fmchip-monitor"
 
+say "Install hotspot-smartspot-check"
+run "cp hotspot-smartspot-check /usr/sbin/hotspot-smartspot-check"
+run "chmod +x /usr/sbin/hotspot-smartspot-check"
+
 say "Install hotspot-online"
 run "cp hotspot-online /usr/sbin/hotspot-online"
 run "chmod +x /usr/sbin/hotspot-online"
